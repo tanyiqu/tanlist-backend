@@ -1,0 +1,13 @@
+# ---- TanList 后端生产依赖 ----
+alembic==1.20.1
+cryptography==51.0.1
+fastapi==0.170.9
+pwdlib[argon2]==0.4.2
+PyJWT==2.15.1
+PyMySQL==1.2.4
+pydantic==2.14.4
+pydantic-settings==2.17.0
+python-dotenv==1.2.5
+SQLAlchemy==2.1.10
+tzdata==2026.6
+uvicorn[standard]==0.58.0

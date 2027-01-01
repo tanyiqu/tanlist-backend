@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# TanList 数据库每日备份样例
+# 使用方式：
+#   1. 创建仅管理员可读的选项文件（权限 600），不要把口令写在命令行或本脚本中：
+#        /etc/tanlist/backup.cnf
+#        [client]
+#        user=tanlist
+#        password=<数据库口令>
+#        host=127.0.0.1
+#        port=3306
+#      chmod 600 /etc/tanlist/backup.cnf
+#   2. 复制本脚本为 /usr/local/bin/tanlist-backup.sh 并 chmod 700。
+#   3. 加入 root 的 crontab（每日 03:30）：
+#        30 3 * * * /usr/local/bin/tanlist-backup.sh >> /var/log/tanlist-backup.log 2>&1
+#
+# 备份目录不得位于 Web 根目录之下；保留至少 14 天；请定期演练恢复。
+
+set -euo pipefail
+
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/tanlist}"
+KEEP_DAYS="${KEEP_DAYS:-14}"
+DEFAULTS_FILE="${DEFAULTS_FILE:-/etc/tanlist/backup.cnf}"
+
+umask 077
+mkdir -p "$BACKUP_DIR"
+
+STAMP="$(date +%Y%m%d-%H%M%S)"
+TARGET="$BACKUP_DIR/tanlist-$STAMP.sql.gz"
+
+mysqldump --defaults-extra-file="$DEFAULTS_FILE" \
+  --single-transaction --routines --triggers tanlist | gzip -c > "$TARGET"
+chmod 600 "$TARGET"
+
+# 清理超过保留天数的旧备份
+find "$BACKUP_DIR" -type f -name 'tanlist-*.sql.gz' -mtime "+$KEEP_DAYS" -delete
+
+# 恢复演练示例（手动执行）：
+#   mysql --defaults-extra-file=/etc/tanlist/backup.cnf tanlist < <(gunzip -c /var/backups/tanlist/tanlist-YYYYmmdd-HHMMSS.sql.gz)
+echo "backup ok: $TARGET"

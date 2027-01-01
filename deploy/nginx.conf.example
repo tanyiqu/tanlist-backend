@@ -1,0 +1,94 @@
+# TanList（一曲清单）Nginx 配置样例
+# 使用方式：将 your-domain.example 替换为真实域名，证书路径改为服务器上的实际路径，
+# 复制为 /etc/nginx/conf.d/tanlist.conf 后执行 nginx -t && systemctl reload nginx。
+# 说明：Web 构建产物 dist/ 需要部署到 root 指定的目录；后端由 systemd 托管在 127.0.0.1:8000。
+
+# 对认证接口按 IP 限流：每分钟 30 次，突发 10 次
+limit_req_zone $binary_remote_addr zone=tanlist_auth:10m rate=30r/m;
+
+# HTTP 80：仅用于跳转到 HTTPS 与证书续期验证
+server {
+    listen 80;
+    listen [::]:80;
+    server_name your-domain.example;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name your-domain.example;
+
+    ssl_certificate     /etc/letsencrypt/live/your-domain.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/your-domain.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    # 无附件/图片上传，请求体限制为 1MB
+    client_max_body_size 1m;
+
+    # Web 静态资源目录（tanlist-frontend 的 npm run build 产物）
+    root /var/www/tanlist/dist;
+    index index.html;
+
+    # 安全响应头（注意：location 内一旦出现 add_header 就不会继承此处，因此关键 location 需要重复声明）
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'" always;
+
+    # 认证接口单独限流，降低暴力尝试与账号枚举风险
+    location /api/v1/auth/ {
+        limit_req zone=tanlist_auth burst=10 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+
+    # 其余 API：proxy_pass 末尾不要加斜杠，保留 /api/v1/... 原路径
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+
+    # 带哈希的静态资源长缓存（expires 不会破坏 server 级 add_header 的继承）
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+    }
+
+    # 入口 HTML 不缓存，保证发版后能及时加载新资源
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'" always;
+    }
+
+    # Vue Router history 模式：前端路由回退到 index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 说明：/healthz、/readyz 不通过 Nginx 暴露；后端 /docs、/redoc、/openapi.json 仅在 APP_ENV != production 时开放。
+}

@@ -1,0 +1,38 @@
+# TanList 后端 systemd 服务样例
+# 使用方式：按实际部署目录修改 WorkingDirectory / ExecStart / EnvironmentFile，
+# 复制为 /etc/systemd/system/tanlist-api.service，然后：
+#   systemctl daemon-reload && systemctl enable --now tanlist-api
+#   systemctl status tanlist-api
+#   journalctl -u tanlist-api -f
+#
+# 目录约定：部署目录 /opt/tanlist/backend（虚拟环境 /opt/tanlist/backend/.venv），
+# 环境变量文件 /opt/tanlist/backend/.env（权限 600，属主为运行服务的用户）。
+# Uvicorn 只监听回环地址 127.0.0.1:8000，公网访问一律经 Nginx 443 反代。
+
+[Unit]
+Description=TanList API (FastAPI + Uvicorn)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tanlist
+Group=tanlist
+WorkingDirectory=/opt/tanlist/backend
+EnvironmentFile=/opt/tanlist/backend/.env
+# 启动前确保数据库迁移已应用到最新版本（可重复执行且幂等）
+ExecStartPre=/opt/tanlist/backend/.venv/bin/python -m alembic upgrade head
+ExecStart=/opt/tanlist/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1 --workers 2
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+# 基础加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/tanlist/backend/logs
+
+[Install]
+WantedBy=multi-user.target
