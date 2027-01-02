@@ -1,16 +1,14 @@
-"""Alembic 环境配置：数据库地址从环境变量或 backend 目录下的 .env 读取。"""
+"""Alembic 环境配置：数据库地址从 app.core.config（config.ini 或环境变量）读取。"""
 from __future__ import annotations
 
-import os
 from logging.config import fileConfig
 
 from alembic import context
-from dotenv import dotenv_values
 from sqlalchemy import create_engine, pool
-from sqlalchemy.engine import Connection
 
-from app.db.base import Base
 from app import models  # noqa: F401  确保所有模型已注册到 metadata
+from app.core.config import get_settings
+from app.db.base import Base
 
 config = context.config
 
@@ -21,14 +19,7 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    env_file = dotenv_values(".env")
-    url = os.environ.get("DATABASE_URL") or env_file.get("DATABASE_URL")
-    if not url:
-        raise RuntimeError(
-            "未配置 DATABASE_URL：请在 tanlist-backend 目录创建 .env（参考 .env.example），"
-            "或通过环境变量提供。"
-        )
-    return url
+    return get_settings().resolved_database_url
 
 
 def run_migrations_offline() -> None:

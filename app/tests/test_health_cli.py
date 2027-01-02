@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy.exc import OperationalError
 
-from tests.conftest import auth_headers, register_user
+from app.tests.conftest import auth_headers, register_user
 
 
 def test_health_endpoints(client):
@@ -14,6 +14,35 @@ def test_health_endpoints(client):
     ready = client.get("/readyz")
     assert ready.status_code == 200
     assert ready.json() == {"status": "ok", "database": "ok"}
+
+
+def test_root_reports_service_and_database_status(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["service"] == "一曲清单 API"
+    assert body["status"] == "ok"
+    assert body["database"] == "ok"
+    assert body["version"] == "1.0.0"
+    assert body["time"].endswith("Z")
+
+
+def test_root_returns_503_when_database_unavailable(client, monkeypatch):
+    import app.main as main_module
+
+    class BrokenSession:
+        def execute(self, *args, **kwargs):
+            raise OperationalError("SELECT 1", {}, Exception("database down"))
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(main_module, "SessionLocal", lambda: BrokenSession())
+    resp = client.get("/")
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["status"] == "error"
+    assert body["database"] == "error"
 
 
 def test_readyz_returns_503_when_database_unavailable(client, monkeypatch):

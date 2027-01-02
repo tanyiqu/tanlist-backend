@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.core.timeutil import utc_now
 from app.models import Task, TaskList, Tag
-from tests.conftest import auth_headers, create_task, register_user
+from app.tests.conftest import auth_headers, create_task, register_user
 
 
 def test_lists_crud_and_inbox_immutable(client):

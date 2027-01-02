@@ -1,15 +1,32 @@
-"""pytest 公共配置：仅当 TEST_DATABASE_URL 指向 *_test 库时启用集成测试。"""
+"""pytest 公共配置：仅当测试库指向 *_test 库时启用集成测试。"""
 from __future__ import annotations
 
 import os
 import tempfile
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
 from sqlalchemy import create_engine, text
 
-BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEST_DB_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
+BACKEND_DIR = str(Path(__file__).resolve().parents[2])
+
+# 单元测试需要的非敏感环境变量（先于配置加载，保证缺少 config.ini 时也能运行单元测试）
+os.environ.setdefault("JWT_SECRET", "unit-test-secret-key-0123456789abcdef0123456789abcdef")
+os.environ.setdefault("APP_ENV", "development")
+os.environ.setdefault("ALLOW_REGISTER", "true")
+os.environ.setdefault("CORS_ORIGINS", "")
+os.environ.setdefault("LOG_FILE", os.path.join(tempfile.gettempdir(), "tanlist-test.log"))
+
+# 优先使用环境变量 TEST_DATABASE_URL，其次读取 config.ini 的 [database] test_database 等分项
+_SETTINGS = None
+try:
+    from app.core.config import get_settings
+
+    _SETTINGS = get_settings()
+    TEST_DB_URL = (_SETTINGS.resolved_test_database_url or "").strip()
+except Exception:  # pragma: no cover - 配置文件缺失等场景不影响单元测试
+    TEST_DB_URL = ""
 
 
 def _is_test_database(url: str) -> bool:
@@ -24,16 +41,9 @@ def _is_test_database(url: str) -> bool:
 
 HAS_TEST_DB = _is_test_database(TEST_DB_URL)
 
-# 单元测试需要的非敏感环境变量
-os.environ.setdefault("JWT_SECRET", "unit-test-secret-key-0123456789abcdef0123456789abcdef")
-os.environ.setdefault("APP_ENV", "development")
-os.environ.setdefault("ALLOW_REGISTER", "true")
-os.environ.setdefault("CORS_ORIGINS", "")
-os.environ.setdefault("LOG_FILE", os.path.join(tempfile.gettempdir(), "tanlist-test.log"))
-
-if HAS_TEST_DB:
+if HAS_TEST_DB and _SETTINGS is not None:
     # 集成测试只允许使用 *_test 测试库，绝不连接生产库 tanlist
-    os.environ["DATABASE_URL"] = TEST_DB_URL
+    _SETTINGS.database_url = TEST_DB_URL
 
 
 _TABLES = ["task_completions", "task_tags", "tasks", "tags", "lists", "refresh_tokens", "users"]

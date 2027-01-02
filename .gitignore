@@ -5,7 +5,8 @@ __pycache__/
 .venv/
 venv/
 
-# 环境变量与密钥（绝不提交）
+# 本地配置与密钥（绝不提交）
+config.ini
 .env
 *.pem
 *.key

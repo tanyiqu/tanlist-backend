@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, time
 
 from app.core.timeutil import format_api_dt, local_datetime_to_utc
-from tests.conftest import auth_headers, create_task, register_user
+from app.tests.conftest import auth_headers, create_task, register_user
 
 
 def sh_iso(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> str:

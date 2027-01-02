@@ -1,0 +1,40 @@
+# 一曲清单（TanList）后端配置文件样例
+# 复制本文件为 config.ini 后按实际环境修改；config.ini 已被 .gitignore 忽略，不要提交到 Git。
+# 环境变量优先级高于本文件，例如 APP_PORT=9000 会覆盖下面的 port。
+
+[app]
+# development：开放 /docs 等接口文档；production：关闭接口文档
+env = development
+# 只监听本机回环地址，公网访问统一经 Nginx 反向代理
+host = 127.0.0.1
+port = 8000
+# 允许跨域访问的来源，多个用英文逗号分隔；生产环境同源部署可留空
+cors_origins = http://localhost:5173
+
+[database]
+# 数据库需事先创建好：库名 tanlist、账号 tanlist；请将 <DB_PASSWORD> 替换为真实口令
+host = 127.0.0.1
+port = 3306
+username = tanlist
+password = <DB_PASSWORD>
+database = tanlist
+# 连接字符集，默认 utf8mb4
+charset = utf8mb4
+# 集成测试专用库名，必须以 _test 结尾；留空则跳过集成测试，绝不能指向正式库 tanlist
+# 其余连接项默认沿用上面的主库配置；如测试库在另一实例，可补充 test_host / test_port /
+# test_username / test_password / test_charset
+test_database =
+
+[security]
+# 至少 32 个字符的随机字符串，例如：python -c "import secrets; print(secrets.token_hex(32))"
+jwt_secret = replace-with-a-long-random-secret-at-least-32-characters
+access_token_minutes = 30
+refresh_token_days = 30
+# 上线并注册完自己的账号后改为 false，然后重启 API
+allow_register = true
+
+[logging]
+# 日志级别：DEBUG / INFO / WARNING / ERROR
+level = INFO
+# 日志文件路径，相对路径以项目根目录为基准；按天轮转保留 14 天
+file = logs/tanlist.log

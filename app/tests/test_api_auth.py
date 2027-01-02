@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 
 from app.core.security import create_access_token
-from tests.conftest import auth_headers, create_task, register_user
+from app.tests.conftest import auth_headers, create_task, register_user
 
 
 def test_register_creates_default_lists_and_returns_tokens(client):

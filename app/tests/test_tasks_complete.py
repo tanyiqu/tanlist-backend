@@ -14,7 +14,7 @@ from app.core.timeutil import (
 )
 from app.models import TaskCompletion
 from app.services.recurrence import advance
-from tests.conftest import auth_headers, create_task, register_user
+from app.tests.conftest import auth_headers, create_task, register_user
 
 
 def parse_api_dt(value: str) -> datetime:

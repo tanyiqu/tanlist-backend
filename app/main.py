@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import time
 import uuid
 from logging.handlers import TimedRotatingFileHandler
@@ -16,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
+from app.core.timeutil import format_api_dt, utc_now
 from app.db.session import SessionLocal
 
 logger = logging.getLogger("tanlist")
@@ -34,10 +34,10 @@ def setup_logging(settings: Settings) -> None:
     handlers: list[logging.Handler] = [stream_handler]
 
     try:
-        log_dir = os.path.dirname(os.path.abspath(settings.log_file))
-        os.makedirs(log_dir, exist_ok=True)
+        log_path = settings.log_file_path
+        log_path.parent.mkdir(parents=True, exist_ok=True)
         file_handler = TimedRotatingFileHandler(
-            settings.log_file, when="midnight", backupCount=14, encoding="utf-8"
+            str(log_path), when="midnight", backupCount=14, encoding="utf-8"
         )
         file_handler.setFormatter(formatter)
         handlers.append(file_handler)
@@ -104,20 +104,39 @@ def create_app() -> FastAPI:
         )
         return response
 
+    def _database_ok() -> bool:
+        session = SessionLocal()
+        try:
+            session.execute(text("SELECT 1"))
+            return True
+        except SQLAlchemyError:
+            return False
+        finally:
+            session.close()
+
+    @app.get("/", tags=["health"], summary="服务与数据库状态")
+    def service_status():
+        db_ok = _database_ok()
+        payload = {
+            "service": "一曲清单 API",
+            "status": "ok" if db_ok else "error",
+            "version": app.version,
+            "database": "ok" if db_ok else "error",
+            "time": format_api_dt(utc_now()),
+        }
+        if db_ok:
+            return payload
+        return JSONResponse(status_code=503, content=payload)
+
     @app.get("/healthz", tags=["health"])
     def healthz():
         return {"status": "ok"}
 
     @app.get("/readyz", tags=["health"])
     def readyz():
-        session = SessionLocal()
-        try:
-            session.execute(text("SELECT 1"))
+        if _database_ok():
             return {"status": "ok", "database": "ok"}
-        except SQLAlchemyError:
-            return JSONResponse(status_code=503, content={"status": "error"})
-        finally:
-            session.close()
+        return JSONResponse(status_code=503, content={"status": "error"})
 
     return app
 

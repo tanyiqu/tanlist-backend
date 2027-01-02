@@ -10,7 +10,7 @@ from app.core.timeutil import (
     to_local,
     utc_now,
 )
-from tests.conftest import auth_headers, create_task, register_user
+from app.tests.conftest import auth_headers, create_task, register_user
 
 
 def today_local() -> date:
