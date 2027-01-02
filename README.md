@@ -155,6 +155,18 @@ file = logs/tanlist.log
 
 对应的环境变量名为：`APP_ENV`、`APP_HOST`、`APP_PORT`、`CORS_ORIGINS`、`DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_USERNAME`、`DATABASE_PASSWORD`、`DATABASE_NAME`、`DATABASE_CHARSET`、`DATABASE_URL`、`TEST_DATABASE_NAME`、`TEST_DATABASE_URL`、`JWT_SECRET`、`ACCESS_TOKEN_MINUTES`、`REFRESH_TOKEN_DAYS`、`ALLOW_REGISTER`、`LOG_LEVEL`、`LOG_FILE`。其中 `DATABASE_URL` 与 `TEST_DATABASE_URL` 为可选的整串连接串覆盖（兼容旧部署），设置后优先于分项参数。
 
+## 演示数据
+
+空库完成迁移后，可执行演示数据脚本写入一组示例内容，便于直接体验 Web 与安卓端：
+
+```bash
+python scripts/seed_demo.py
+```
+
+- 脚本通过 `/api/v1` 接口创建账号 `demo`（密码 `demo123456`，显示名称 `演示用户`），自动获得`收集箱`、`个人`、`工作`三个默认清单。
+- 额外创建`学习`、`健康`两个清单，`重要`、`工作`、`学习`、`生活`、`阅读`五个标签，以及覆盖今天以前、今天、明天、本周、本月、未安排、已完成和三种重复规则的示例任务。
+- 示例任务日期按运行当天的 Asia/Shanghai 自然日相对计算；若 `demo` 账号已存在则直接退出，不会重复写入或覆盖数据。
+
 ## 启动与命令行
 
 | 命令 | 说明 |
